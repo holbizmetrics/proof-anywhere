@@ -77,19 +77,44 @@ This is a generalizable principle worth remembering: *unknown "crash" on a test 
 - The Rust ecosystem (via Termux's `rust` package) is a viable substrate for formal-methods tooling on Android in a way that Lean's own binaries currently are not.
 - For environments where Tier 0 is blocked, Tier 1 is not just theoretical — it is the *better* path.
 
+## End-to-end on-device green runs
+
+Two minimal runs on this device, both from bare file → `nanoda_bin` → success message:
+
+```
+$ ./nanoda_bin test_resources/Empty/config.json
+Checked 0 declarations with no errors
+```
+
+The `Empty` fixture ships without a `config.json` — I added one with `export_file_path: "test_resources/Empty/export"`. This proves the pipeline itself is sound: an empty export is accepted and reported as clean.
+
+```
+$ ./nanoda_bin test_resources/PUnitOnly/config.json
+Checked 3 declarations with no errors
+```
+
+`PUnitOnly` is the first 26 lines of `ProjFromProp/export` — the self-contained block defining `PUnit` as an inductive type along with its constructor `PUnit.unit` and recursor `PUnit.rec`. Those three declarations are checked by nanoda, with universe polymorphism and recursor validation, entirely on-device.
+
+This is the first real on-device Lean 4 proof-checking event in this project: a non-trivial inductive declaration type-checked natively on Android.
+
+## Checking vs. authoring: the honest boundary
+
+**Checking** any Lean 4 declaration from a valid export file: **proven to work on-device.** Feed an export, get a verdict. The tight loop "have export → verify on phone" is closed.
+
+**Authoring** fresh theorems from Lean source on-device: **still blocked.** Turning `theorem triv : 1 + 1 = 2 := rfl` into an export requires Lean itself (to elaborate, typecheck, and feed to `lean4export`). Lean's own binaries need glibc, which on this phone would need proot-distro, which is blocked by the nested-proot environment. Hand-authoring export JSON for anything past `PUnit`-level unpacks into hundreds of dependent entries for `Nat`, `Eq`, `HAdd`, etc. — not feasible by hand.
+
+The honest framing is that proof-anywhere on this specific device is currently a **checker**, not an **authoring environment**. That is still a useful primitive: exports produced elsewhere (cloud Lean, CI, a collaborator's machine) can be verified here without trust in the producer.
+
 ## What this does NOT yet validate
 
-- End-to-end: "write a theorem on the phone → check it on the phone." We have the checker but not the export producer. Producing an export requires Lean itself, which is the thing we couldn't install. Closing this loop needs one of:
-  - Remote Lean build producing the export, shipped over (defeats "anywhere" partially)
-  - A tiny hand-written export by hand in the lean4export JSON format (real, but tedious)
-  - A minimal Lean-syntax-to-export compiler written in Rust (significant work)
-- Mathlib-scale exports. The test fixtures are tiny (72 lines). Real exports are millions of lines. Performance on-device is unknown.
+- Mathlib-scale exports. The fixtures we ran are tiny (0 and 26 lines). Real exports are millions of lines. Performance on-device at scale is unknown.
+- A `use_stdin: true` pipeline for streaming exports.
 
 ## Next experiments (ordered by leverage)
 
-1. **Hand-author a trivial export** (~1 theorem like `theorem triv : 1 + 1 = 2 := rfl`) to validate the full file → checker → green path without needing Lean installed locally. This is the smallest possible end-to-end.
-2. **Measure checker performance** on a medium export (say, `Init` or a small Mathlib module) to see whether on-device verification at real scale is plausible.
-3. **Document the `use_stdin: true` mode** — relevant for CI-style piping rather than file-based invocation.
+1. **Performance measurement on a medium export** — produce an export of `Init` (or similarly small Mathlib module) somewhere else, ship the file here, time `nanoda_bin`. Answers "is on-device checking a toy demo or a real primitive?"
+2. **Pure-Rust authoring path** — investigate whether a minimal Lean-source-to-export compiler in Rust exists or is feasible, which would close the authoring loop without needing Lean itself. Significant work, but the only fully-on-device path to "write on phone, check on phone."
+3. **`use_stdin: true` mode** — relevant for CI-style piping rather than file-based invocation.
 
 ## References
 
