@@ -8,9 +8,26 @@ A project to make formal proof verification portable — from desktop to tablet 
 
 ## Current status
 
-**Tier 0: Lean 4 on Android via proot-distro** — the thirty-minute test.
+**Tier 1 is working today.** On 2026-04-12, `nanoda_bin` running natively in Termux on an aarch64 Android phone type-checked `Nat.add_succ : ∀ (n m : Nat), n + (m + 1) = (n + m) + 1` from Lean 4's standard library, along with its 31 transitive dependencies — 32 declarations green, no proot, no glibc shim, a 1.25 MB Rust binary. Full walkthrough including the build recipe and a reusable export-format translation is in [`research/tier1-nanoda-native-termux.md`](research/tier1-nanoda-native-termux.md).
 
-Lean 4 ships aarch64-linux-gnu binaries. Android's Termux can't run them natively (bionic vs glibc). But proot-distro runs a full glibc Linux inside Termux. Someone has already done this successfully (Bulhwi Cha, documented on Lean Zulip). The setup:
+The tier ordering below reflects what actually happened when we tried each path on-device.
+
+**Tier 1 — nanoda_lib native in Termux (WORKING).**
+Independent Lean 4 external type checker in Rust (~5K LOC), [ammkrn/nanoda_lib](https://github.com/ammkrn/nanoda_lib). Builds from the Termux `rust` package, runs natively on aarch64 Android, no proot, no nesting.
+
+```bash
+# In Termux
+pkg install rust
+git clone --depth 1 https://github.com/ammkrn/nanoda_lib.git
+cd nanoda_lib
+cargo build --release
+cargo test  --release   # 34/34 pass on-device
+```
+
+This is now the **primary recommended path** for proof-anywhere on Android. The phone becomes a Lean checker: any `lean4export`-produced export file can be verified here without trusting the producer. The one thing it cannot do is *author* fresh theorems — producing an export still requires Lean itself, which on Android means Tier 0.
+
+**Tier 0 — Lean 4 via proot-distro (conditional).**
+Lean 4 ships aarch64-linux-gnu binaries; Android's Termux can't run them natively (bionic vs glibc); `proot-distro` bridges the gap by running a full glibc Linux inside Termux. Documented as working on a native Termux by Bulhwi Cha on the Lean Zulip. Setup:
 
 ```bash
 # In Termux
@@ -24,9 +41,10 @@ source ~/.elan/env
 lean --version   # If this prints, you have Lean 4 on Android
 ```
 
-**Tier 1: nanoda_lib** — independent proof checker in Rust, under 5K lines. Cross-compiles to any target Rust supports. Can run natively in Termux without proot.
+This is the path when you need full Lean (authoring + checking) on-device and your Termux is not itself nested inside another proot. See the **Known environments** section below for the nested-proot caveat we hit in the field.
 
-**Tier 2: Custom tooling** — if the ecosystem path hits walls, build specialized tooling for the proof domains we actually work in (combinatorics, graph theory, number theory).
+**Tier 2 — Custom tooling.**
+If the ecosystem path hits walls we can't bridge, build specialized tooling for the proof domains we actually work in (combinatorics, graph theory, number theory). Held in reserve; Tier 1 has absorbed most of what Tier 2 was meant to cover.
 
 ## Known environments
 
@@ -40,8 +58,8 @@ You cannot nest proot inside proot. This hits some managed / sandboxed Android e
 
 | Environment | Tier 0 (proot-distro + Lean) | Tier 1 (nanoda_lib, native) |
 |---|---|---|
-| Native Termux on unrooted Android | ✅ expected to work | ✅ |
-| Termux inside an existing proot wrapper | ❌ nested-proot blocked | ✅ (recommended path) |
+| Native Termux on unrooted Android | ✅ expected to work | ✅ expected to work |
+| Termux inside an existing proot wrapper | ❌ nested-proot blocked | ✅ **verified 2026-04-12** (32-declaration Lean stdlib theorem checked on-device) |
 | Desktop Linux (glibc) | ✅ (use elan directly, skip proot) | ✅ |
 
 **Rule of thumb:** if `pkg install proot-distro` works but `proot-distro install ubuntu` refuses, you are in a nested-proot environment — skip Tier 0 entirely and go to Tier 1.
