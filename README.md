@@ -28,6 +28,26 @@ lean --version   # If this prints, you have Lean 4 on Android
 
 **Tier 2: Custom tooling** — if the ecosystem path hits walls, build specialized tooling for the proof domains we actually work in (combinatorics, graph theory, number theory).
 
+## Known environments
+
+Tier 0 has a hard precondition: the Termux session must **not already be running under proot**. If it is, `proot-distro install ubuntu` aborts with:
+
+```
+Error: proot-distro should not be executed under PRoot.
+```
+
+You cannot nest proot inside proot. This hits some managed / sandboxed Android environments where the Termux shell itself is already wrapped. The `setup/termux-proot-lean.sh` script will install the `proot-distro` package successfully and then fail at the Ubuntu install step. That is the environment talking, not a script bug.
+
+| Environment | Tier 0 (proot-distro + Lean) | Tier 1 (nanoda_lib, native) |
+|---|---|---|
+| Native Termux on unrooted Android | ✅ expected to work | ✅ |
+| Termux inside an existing proot wrapper | ❌ nested-proot blocked | ✅ (recommended path) |
+| Desktop Linux (glibc) | ✅ (use elan directly, skip proot) | ✅ |
+
+**Rule of thumb:** if `pkg install proot-distro` works but `proot-distro install ubuntu` refuses, you are in a nested-proot environment — skip Tier 0 entirely and go to Tier 1.
+
+A minimal detection step the setup script could add: run `proot-distro install ubuntu --help` (or a cheap probe) and bail early with a pointer to Tier 1 if the PRoot-under-PRoot error appears. Not yet implemented — filed as future work.
+
 ## Ecosystem
 
 | Tool | What | Language | Status |
