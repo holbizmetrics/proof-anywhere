@@ -97,6 +97,39 @@ Checked 3 declarations with no errors
 
 This is the first real on-device Lean 4 proof-checking event in this project: a non-trivial inductive declaration type-checked natively on Android.
 
+### Third run: an actual theorem from Lean's standard library
+
+```
+$ ./nanoda_bin test_resources/NatAddSucc/config.json
+Checked 32 declarations with no errors
+```
+
+The source is `examples/Nat.add_succ.ndjson` from the `leanprover/lean4export` repo — the theorem `Nat.add_succ : ∀ (n m : Nat), n + (m + 1) = (n + m) + 1`, plus its 31 transitive dependencies (`Nat`, `Nat.zero`, `Nat.succ`, `Nat.rec`, `Eq`, `Eq.refl`, `Eq.rec`, `HAdd`, `HAdd.hAdd`, `Add`, `Nat.add`, and auxiliary recursors/definitions). All 32 checked green on-device.
+
+**This is the first time proof-anywhere has verified an actual piece of mathematics.** `Nat.add_succ` is a foundational arithmetic identity — not a toy, not a hand-crafted fixture. It came from Lean's own standard library via the official export tool, and it was checked by a 1.25 MB Rust binary running natively on an Android phone.
+
+#### Format drift: 3.0.0 → 3.1.0 translation
+
+The raw `Nat.add_succ.ndjson` from `lean4export` master is in export format version 3.0.0. nanoda_lib 0.4.8-beta requires 3.1.0. The differences turned out to be purely schematic — no content change — and a four-line `sed` is enough to translate:
+
+```bash
+sed -i \
+  -e 's/"version":"3.0.0"/"version":"3.1.0"/g' \
+  -e 's/"constructorVals":/"ctors":/g' \
+  -e 's/"inductiveVals":/"types":/g' \
+  -e 's/"recursorVals":/"recs":/g' \
+  -e 's/"def":\[{/"def":{/g' \
+  -e 's/"thm":\[{/"thm":{/g' \
+  -e 's/}\]}$/}}/' \
+  export
+```
+
+The changes:
+- **Inductive field renames:** 3.0.0 used `constructorVals`/`inductiveVals`/`recursorVals`; 3.1.0 uses `ctors`/`types`/`recs`. Same payload, new keys.
+- **Singleton unwrap for `def`/`thm`:** 3.0.0 wrapped single definitions and theorems in a one-element JSON array `[{...}]` (leftover from the mutual-block representation); 3.1.0 uses a bare object `{...}`.
+
+After the translation, all 32 declarations check cleanly. This is a reusable recipe for anyone using `lean4export` master against a current `nanoda_lib` — nothing deeper than field renames and array unwrapping is required.
+
 ## Checking vs. authoring: the honest boundary
 
 **Checking** any Lean 4 declaration from a valid export file: **proven to work on-device.** Feed an export, get a verdict. The tight loop "have export → verify on phone" is closed.
