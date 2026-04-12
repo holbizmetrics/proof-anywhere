@@ -52,17 +52,18 @@ check_status() {
         echo -e "proot-distro: ${RED}not installed${NC}"
     fi
 
-    # Ubuntu distro
-    if proot-distro list 2>/dev/null | grep -q "ubuntu"; then
+    # Ubuntu distro (check installed list specifically, not available list)
+    if proot-distro list --installed 2>/dev/null | grep -q '^ubuntu' \
+       || proot-distro list 2>/dev/null | grep -A1 '^ubuntu' | grep -q -i 'installed: *true'; then
         echo -e "Ubuntu (proot): ${GREEN}installed${NC}"
     else
         echo -e "Ubuntu (proot): ${RED}not installed${NC}"
     fi
 
-    # Check inside proot for Lean
-    if proot-distro login ubuntu -- bash -c "command -v lean" &>/dev/null 2>&1; then
+    # Check inside proot for Lean — must source elan env, ~/.elan/bin is not on default PATH
+    if proot-distro login ubuntu -- bash -c 'source ~/.elan/env 2>/dev/null; command -v lean >/dev/null' &>/dev/null; then
         local lean_ver
-        lean_ver=$(proot-distro login ubuntu -- bash -c "source ~/.elan/env 2>/dev/null; lean --version 2>/dev/null" 2>/dev/null || echo "unknown")
+        lean_ver=$(proot-distro login ubuntu -- bash -c 'source ~/.elan/env 2>/dev/null; lean --version 2>/dev/null' 2>/dev/null || echo "unknown")
         echo -e "Lean 4 (in proot): ${GREEN}installed${NC} — $lean_ver"
     else
         echo -e "Lean 4 (in proot): ${RED}not installed${NC}"
@@ -83,10 +84,20 @@ install_proot_distro() {
 }
 
 install_ubuntu() {
-    if proot-distro list 2>/dev/null | grep -q "Installed" && proot-distro list 2>/dev/null | grep -q "ubuntu"; then
+    if proot-distro list --installed 2>/dev/null | grep -q '^ubuntu' \
+       || proot-distro list 2>/dev/null | grep -A1 '^ubuntu' | grep -q -i 'installed: *true'; then
         info "Ubuntu already installed in proot-distro."
     else
-        info "Installing Ubuntu in proot-distro (this may take a few minutes)..."
+        # Pre-flight disk check — Ubuntu + Lean toolchain needs ~2.5 GB
+        local avail_kb
+        avail_kb=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')
+        if [ -n "${avail_kb:-}" ] && [ "$avail_kb" -lt 3145728 ]; then
+            warn "Low free space in \$HOME: $((avail_kb/1024)) MB available, ~3 GB recommended."
+            warn "Install may fail mid-download. Free space and re-run, or continue at your own risk."
+            read -r -p "Continue anyway? [y/N] " reply
+            [[ "$reply" =~ ^[Yy]$ ]] || { error "Aborted by user."; exit 1; }
+        fi
+        info "Installing Ubuntu in proot-distro (this may take a few minutes, ~600 MB download)..."
         proot-distro install ubuntu
         info "Ubuntu installed."
     fi
@@ -95,9 +106,10 @@ install_ubuntu() {
 install_lean_in_proot() {
     info "Installing elan + Lean 4 inside Ubuntu proot..."
     proot-distro login ubuntu -- bash -c '
-        # Install prerequisites
+        # Install prerequisites — noninteractive to avoid tzdata/debconf hangs
+        export DEBIAN_FRONTEND=noninteractive
         apt-get update -y
-        apt-get install -y curl git
+        apt-get install -y --no-install-recommends curl ca-certificates git
 
         # Install elan (Lean version manager)
         if [ ! -d "$HOME/.elan" ]; then
