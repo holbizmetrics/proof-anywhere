@@ -138,16 +138,47 @@ After the translation, all 32 declarations check cleanly. This is a reusable rec
 
 The honest framing is that proof-anywhere on this specific device is currently a **checker**, not an **authoring environment**. That is still a useful primitive: exports produced elsewhere (cloud Lean, CI, a collaborator's machine) can be verified here without trust in the producer.
 
+## Scale + stdin: VALIDATED (2026-07-03 update)
+
+The two open items below were both closed by the first production use — the
+PCLA cross-device re-verification of two Lean-certified theorems (FoldR1
+periodicity + K8GPn2 arithmetic core), elaborated and exported on a Windows
+box with lean4export v4.31.0 (format 3.1.0, parsed by nanoda 0.4.8-beta
+as-is, no sed translation needed):
+
+- **Scale:** two full-environment exports (`Init` included), ~58,670
+  declarations / 329 MB inflated each, checked on this phone with **zero
+  typechecker errors in 2m07s and 3m26s** respectively. On-device checking
+  is a real primitive, not a toy demo. (Next experiment 1: done.)
+- **`use_stdin: true`:** works in production — `zcat export.gz |
+  nanoda_bin config.json` streamed both checks with no 329 MB disk
+  inflation (52 MB .gz on disk only). (Next experiment 3: done.)
+- Config learnings: full-env exports require `nat_extension` +
+  `string_extension` (mirrors Lean kernel's literal extensions), and
+  `permitted_axioms` must list everything the environment *declares* —
+  Init declares 7 (propext, Quot.sound, Classical.choice,
+  Lean.trustCompiler, Lean.ofReduceNat, Lean.ofReduceBool, sorryAx).
+  That list is declaration-level; per-theorem dependence was closed
+  separately via `#print axioms` on the producer side (all 8 target
+  theorems within {propext, Quot.sound, Classical.choice}, four
+  axiom-free). Cosmetic: exit 0 with 1 pretty-printer error "Unable to
+  print axioms" on both runs — a printing bug, not a check failure.
+
+Net result: the two theorems are certified by **two independent kernel
+implementations** — Lean's own (C++/Lean, Windows) and nanoda (Rust, this
+phone). That is the trust-reduction rung this tier was built for.
+
 ## What this does NOT yet validate
 
-- Mathlib-scale exports. The fixtures we ran are tiny (0 and 26 lines). Real exports are millions of lines. Performance on-device at scale is unknown.
-- A `use_stdin: true` pipeline for streaming exports.
+- Mathlib-scale exports beyond `Init` (millions of declarations).
 
 ## Next experiments (ordered by leverage)
 
-1. **Performance measurement on a medium export** — produce an export of `Init` (or similarly small Mathlib module) somewhere else, ship the file here, time `nanoda_bin`. Answers "is on-device checking a toy demo or a real primitive?"
+1. ~~**Performance measurement on a medium export**~~ — DONE 2026-07-03, see
+   "Scale + stdin: VALIDATED" above (58k decls in 2-3.5 min).
 2. **Pure-Rust authoring path** — investigate whether a minimal Lean-source-to-export compiler in Rust exists or is feasible, which would close the authoring loop without needing Lean itself. Significant work, but the only fully-on-device path to "write on phone, check on phone."
-3. **`use_stdin: true` mode** — relevant for CI-style piping rather than file-based invocation.
+3. ~~**`use_stdin: true` mode**~~ — DONE 2026-07-03, production-validated via
+   `zcat | nanoda_bin` streaming.
 
 ## References
 
