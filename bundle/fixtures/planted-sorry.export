@@ -1,0 +1,12 @@
+{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"2fcce7258eeb6e324366bc25f9058293b04b7547","version":"4.27.0-rc1"}}}
+{"in":1,"str":{"pre":0,"str":"sorryAx"}}
+{"in":2,"str":{"pre":0,"str":"u"}}
+{"il":1,"param":2}
+{"in":3,"str":{"pre":0,"str":"a"}}
+{"in":4,"str":{"pre":0,"str":"planted_target"}}
+{"ie":0,"sort":1}
+{"bvar":0,"ie":1}
+{"forallE":{"binderInfo":"default","body":1,"name":3,"type":0},"ie":2}
+{"axiom":{"isUnsafe":false,"levelParams":[2],"name":1,"type":2}}
+{"const":{"name":1,"us":[1]},"ie":3}
+{"def":{"hints":"opaque","levelParams":[2],"name":4,"safety":"safe","type":2,"value":3}}

@@ -10,6 +10,13 @@ A project to make formal proof verification portable — from desktop to tablet 
 
 **Tier 1 is working today.** On 2026-04-12, `nanoda_bin` running natively in Termux on an aarch64 Android phone type-checked `Nat.add_succ : ∀ (n m : Nat), n + (m + 1) = (n + m) + 1` from Lean 4's standard library, along with its 31 transitive dependencies — 32 declarations green, no proot, no glibc shim, a 1.25 MB Rust binary. Full walkthrough including the build recipe and a reusable export-format translation is in [`research/tier1-nanoda-native-termux.md`](research/tier1-nanoda-native-termux.md).
 
+**Sharing is the open half (2026-09-14).** Checking works; nothing this fleet has published is *retryable* by a
+third party — measured: 16 `.lean` files across the linux checkouts, 0 toolchain pins, 0 lakefiles. The
+retry-bundle contract lives in [`bundle/BUNDLE-SPEC.md`](bundle/BUNDLE-SPEC.md); `bundle/bundle_check.py`
+validates a bundle and can come back FAIL / PASS-DEGRADED / UNRUNNABLE (corpus: `bundle/test_bundle_check.py`,
+16 checks, incl. the planted-sorry export from PCLA track 11). First target, pre-registered:
+`FoldR1Periodic` — `bundle/PREREG-foldr1-bundle.md`, results so far `bundle/RESULTS-foldr1-prereg.md`.
+
 The tier ordering below reflects what actually happened when we tried each path on-device.
 
 **Tier 1 — nanoda_lib native in Termux (WORKING).**
