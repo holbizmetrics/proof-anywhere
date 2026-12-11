@@ -6,7 +6,17 @@ Portable proof verification across all devices. Find proofs anywhere. Verify pro
 
 A project to make formal proof verification portable — from desktop to tablet to phone. Starting with Lean 4 on Android via proot-distro, with a trajectory toward custom tooling or a specialized engine if the ecosystem doesn't cover our needs.
 
-## Current status
+## Where it stands now (2026-12-11)
+
+The April demo below (32 declarations) is no longer the headline. What has since been checked on the phone, natively in Termux with `nanoda_bin`:
+
+- **Full-size exports (2026-07-03).** Two full-environment Lean exports, `Init` included, about 58,670 declarations and 329 MB unpacked each, type-checked with zero errors in 2m07s and 3m26s. The export is streamed in with `zcat export.gz | nanoda_bin config.json` (`use_stdin: true`), so only the 52 MB `.gz` sits on disk. Details and config notes: [`research/tier1-nanoda-native-termux.md`](research/tier1-nanoda-native-termux.md) § "Scale + stdin: VALIDATED".
+- **Axiom audit (2026-12-11).** An audit of which axioms a target really depends on, tested with 21 controls run through nanoda on the phone. Measured along the way: nanoda's axiom list is what the file *declares*, not what the target *uses*, so the audit is a separate step. Recorded in Prometheus-Crystal-Lab-Auto, commit `c87c8929` (track 11).
+- **End-to-end test run (2026-12-11).** A Nicomachus theorem exported on Windows was checked on the phone: nanoda PROVED-CLEAN (2,870 declarations, 3 s), audit PASS with the three standard axioms, and the checksum and statement hash equal to the Windows side. Prometheus-Crystal-Lab-Auto, commit `fc29f921` (track 11).
+
+Not covered by any of this: the proot/Lean-elaboration route below still needs Lean itself; the phone checks exports, it does not elaborate source.
+
+## Current status (as written 2026-04-12)
 
 **Tier 1 is working today.** On 2026-04-12, `nanoda_bin` running natively in Termux on an aarch64 Android phone type-checked `Nat.add_succ : ∀ (n m : Nat), n + (m + 1) = (n + m) + 1` from Lean 4's standard library, along with its 31 transitive dependencies — 32 declarations green, no proot, no glibc shim, a 1.25 MB Rust binary. Full walkthrough including the build recipe and a reusable export-format translation is in [`research/tier1-nanoda-native-termux.md`](research/tier1-nanoda-native-termux.md).
 
