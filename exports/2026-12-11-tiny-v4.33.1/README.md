@@ -24,3 +24,13 @@ sha256 (LF bytes, as produced):
 - Tiny.lean `0b345415aa4b0fb3227dd20609236053803dd7816cbe8be894a1635057e6aa9e`
 
 Not established: whether nanoda reads format 3.1.0 at all (the phone's binaries are 0.4.8/0.4.9-beta).
+
+## Added: a real `sorry` export (phone's request, bus 143bae43)
+
+`Tiny.lean` now also holds `theorem Tiny.cheat (a b : Nat) : a + b = b + a := by sorry` (Lean warns
+"declaration uses `sorry`"). `BAD-sorry-cheat.ndjson` = `lake env <lean4export> Tiny -- Tiny.cheat`, rc=0, empty
+stderr, 577,746 bytes, sha256 `c6fb1cbd7ca5f07f700d34c4028be5d2564f1b833304ca4dddb6b6991166845e`.
+**Expected: nanoda may pass it (it type-checks); the axiom audit must REFUSE it naming `sorryAx`.**
+On Windows, `axiom_audit.py --target Tiny.cheat --require-theorem`: REFUSE, kind thm, 352 declarations reached,
+axioms: sorryAx, statement hash 9c2ee4ef... (same as Tiny.ok: same statement, different proof). Tiny.lean sha256
+is now `3f0faa20bfcde743801677b813ba0bf0bf892a660d75566eeec462bc5767ef29`; the GOOD and header-only files are unchanged.
